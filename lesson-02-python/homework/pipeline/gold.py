@@ -12,18 +12,50 @@ TODO (Завдання 4, 5, 6): реалізуйте три функції ни
 
 from __future__ import annotations
 
+import os
+
 import polars as pl
 
 from . import config
 
 
+def _write(df: pl.DataFrame, path: str) -> pl.DataFrame:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    df.write_parquet(path)
+    return df
+
+
 def build_repo_activity(silver: pl.DataFrame) -> pl.DataFrame:
-    raise NotImplementedError("Завдання 4: реалізуйте repo_activity згідно з CONTRACTS.md")
+    df = (
+        silver.group_by("repo_name")
+        .agg(
+            pl.len().cast(pl.Int64).alias("event_count"),
+            pl.col("event_type").n_unique().cast(pl.Int64).alias("distinct_event_types"),
+        )
+        .sort("event_count", descending=True)
+    )
+    return _write(df, config.GOLD_REPO_ACTIVITY)
 
 
 def build_activity_per_minute(silver: pl.DataFrame) -> pl.DataFrame:
-    raise NotImplementedError("Завдання 5: реалізуйте activity_per_minute згідно з CONTRACTS.md")
+    df = (
+        silver
+        .with_columns(pl.col("created_at").dt.truncate("1m").alias("minute"))
+        .group_by("minute")
+        .agg(pl.len().cast(pl.Int64).alias("event_count"))
+        .sort("minute")
+    )
+    return _write(df, config.GOLD_ACTIVITY_PER_MINUTE)
 
 
 def build_push_commits_by_repo(silver: pl.DataFrame) -> pl.DataFrame:
-    raise NotImplementedError("Завдання 6: реалізуйте push_commits_by_repo згідно з CONTRACTS.md")
+    df = (
+        silver
+        .filter(pl.col("event_type") == "PushEvent")
+        .group_by("repo_name")
+        .agg(
+            pl.len().cast(pl.Int64).alias("push_events"),
+            pl.col("commit_count").sum().cast(pl.Int64).alias("total_commits"),
+        )
+    )
+    return _write(df, config.GOLD_PUSH_COMMITS)
