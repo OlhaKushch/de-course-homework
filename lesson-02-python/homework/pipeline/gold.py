@@ -12,17 +12,9 @@ TODO (Завдання 4, 5, 6): реалізуйте три функції ни
 
 from __future__ import annotations
 
-import os
-
 import polars as pl
 
 from . import config
-
-
-def _write(df: pl.DataFrame, path: str) -> pl.DataFrame:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    df.write_parquet(path)
-    return df
 
 
 def build_repo_activity(silver: pl.DataFrame) -> pl.DataFrame:
@@ -34,7 +26,8 @@ def build_repo_activity(silver: pl.DataFrame) -> pl.DataFrame:
         )
         .sort("event_count", descending=True)
     )
-    return _write(df, config.GOLD_REPO_ACTIVITY)
+    df.write_parquet(config.GOLD_REPO_ACTIVITY, mkdir=True)
+    return df
 
 
 def build_activity_per_minute(silver: pl.DataFrame) -> pl.DataFrame:
@@ -45,7 +38,8 @@ def build_activity_per_minute(silver: pl.DataFrame) -> pl.DataFrame:
         .agg(pl.len().cast(pl.Int64).alias("event_count"))
         .sort("minute")
     )
-    return _write(df, config.GOLD_ACTIVITY_PER_MINUTE)
+    df.write_parquet(config.GOLD_ACTIVITY_PER_MINUTE, mkdir=True)
+    return df
 
 
 def build_push_commits_by_repo(silver: pl.DataFrame) -> pl.DataFrame:
@@ -58,4 +52,5 @@ def build_push_commits_by_repo(silver: pl.DataFrame) -> pl.DataFrame:
             pl.col("commit_count").sum().cast(pl.Int64).alias("total_commits"),
         )
     )
-    return _write(df, config.GOLD_PUSH_COMMITS)
+    df.write_parquet(config.GOLD_PUSH_COMMITS, mkdir=True)
+    return df
